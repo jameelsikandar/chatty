@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { signupSchema, type SignupValues } from "@/lib/validations";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,10 +16,8 @@ type Step = 'form' | 'otp';
 
 export default function Signup() {
     const [step, setStep] = useState<Step>('form');
-    const [username, setUsername] = useState('');
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
+    // Removed individual state variables for form fields
+    const [submittedEmail, setSubmittedEmail] = useState('');
     const [avatar, setAvatar] = useState<File | null>(null);
     const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -25,6 +26,14 @@ export default function Signup() {
     const [countdown, setCountdown] = useState(0);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+    const {
+        register,
+        handleSubmit,
+        formState: { errors },
+    } = useForm<SignupValues>({
+        resolver: zodResolver(signupSchema),
+    });
 
     // Countdown timer for resend
     useEffect(() => {
@@ -44,26 +53,14 @@ export default function Signup() {
         }
     };
 
-    const handleSignup = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        if (password !== confirmPassword) {
-            toast.error('Passwords do not match');
-            return;
-        }
-
-        if (password.length < 6) {
-            toast.error('Password must be at least 6 characters');
-            return;
-        }
-
+    const onSubmit = async (data: SignupValues) => {
         setIsLoading(true);
 
         try {
             const formData = new FormData();
-            formData.append('username', username);
-            formData.append('email', email);
-            formData.append('password', password);
+            formData.append('username', data.username);
+            formData.append('email', data.email);
+            formData.append('password', data.password);
             if (avatar) formData.append('avatar', avatar);
 
             const res = await fetch(`${API_URL}/auth/signup`, {
@@ -71,10 +68,11 @@ export default function Signup() {
                 body: formData,
             });
 
-            const data = await res.json();
+            const resData = await res.json();
 
-            if (!res.ok) throw new Error(data.message || 'Signup failed');
+            if (!res.ok) throw new Error(resData.message || 'Signup failed');
 
+            setSubmittedEmail(data.email);
             setStep('otp');
             setCountdown(60);
             toast.success('Verification code sent to your email!');
@@ -117,7 +115,7 @@ export default function Signup() {
             const res = await fetch(`${API_URL}/auth/verify-otp`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, otp: otpCode }),
+                body: JSON.stringify({ email: submittedEmail, otp: otpCode }),
             });
 
             const data = await res.json();
@@ -143,7 +141,7 @@ export default function Signup() {
             const res = await fetch(`${API_URL}/auth/resend-otp`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({ email: submittedEmail }),
             });
 
             if (!res.ok) throw new Error('Failed to resend code');
@@ -171,7 +169,7 @@ export default function Signup() {
                         </CardTitle>
                         <CardDescription className="text-[#667781] text-sm">
                             We sent a 6-digit code to<br />
-                            <span className="font-medium text-[#111b21] dark:text-[#e9edef]">{email}</span>
+                            <span className="font-medium text-[#111b21] dark:text-[#e9edef]">{submittedEmail}</span>
                         </CardDescription>
                     </CardHeader>
 
@@ -246,7 +244,7 @@ export default function Signup() {
                 </CardHeader>
 
                 <CardContent>
-                    <form onSubmit={handleSignup} className="space-y-4">
+                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                         {/* Avatar */}
                         <div className="flex justify-center">
                             <div
@@ -277,51 +275,67 @@ export default function Signup() {
 
                         {/* Inputs */}
                         <div className="space-y-3">
-                            <div className="relative">
-                                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
-                                <Input
-                                    placeholder="Username"
-                                    value={username}
-                                    onChange={(e) => setUsername(e.target.value)}
-                                    className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
-                                    required
-                                />
+                            <div className="space-y-1">
+                                <div className="relative">
+                                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
+                                    <Input
+                                        placeholder="Username"
+                                        {...register("username")}
+                                        className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
+                                        aria-invalid={!!errors.username}
+                                    />
+                                </div>
+                                {errors.username && (
+                                    <p className="text-red-500 text-xs pl-4">{errors.username.message}</p>
+                                )}
                             </div>
 
-                            <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
-                                <Input
-                                    type="email"
-                                    placeholder="Email"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
-                                    required
-                                />
+                            <div className="space-y-1">
+                                <div className="relative">
+                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
+                                    <Input
+                                        type="email"
+                                        placeholder="Email"
+                                        {...register("email")}
+                                        className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
+                                        aria-invalid={!!errors.email}
+                                    />
+                                </div>
+                                {errors.email && (
+                                    <p className="text-red-500 text-xs pl-4">{errors.email.message}</p>
+                                )}
                             </div>
 
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
-                                <Input
-                                    type="password"
-                                    placeholder="Password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
-                                    required
-                                />
+                            <div className="space-y-1">
+                                <div className="relative">
+                                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
+                                    <Input
+                                        type="password"
+                                        placeholder="Password"
+                                        {...register("password")}
+                                        className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
+                                        aria-invalid={!!errors.password}
+                                    />
+                                </div>
+                                {errors.password && (
+                                    <p className="text-red-500 text-xs pl-4">{errors.password.message}</p>
+                                )}
                             </div>
 
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
-                                <Input
-                                    type="password"
-                                    placeholder="Confirm password"
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
-                                    required
-                                />
+                            <div className="space-y-1">
+                                <div className="relative">
+                                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
+                                    <Input
+                                        type="password"
+                                        placeholder="Confirm password"
+                                        {...register("confirmPassword")}
+                                        className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
+                                        aria-invalid={!!errors.confirmPassword}
+                                    />
+                                </div>
+                                {errors.confirmPassword && (
+                                    <p className="text-red-500 text-xs pl-4">{errors.confirmPassword.message}</p>
+                                )}
                             </div>
                         </div>
 

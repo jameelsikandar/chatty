@@ -25,6 +25,7 @@ import {
     Camera,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { signupSchema } from '@/lib/validations';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const API_BASE = API_URL.replace('/api', '');
@@ -70,7 +71,7 @@ export default function Chat() {
     // Mention state
     const [showMentions, setShowMentions] = useState(false);
     const [mentionQuery, setMentionQuery] = useState('');
-    const [cursorPosition, setCursorPosition] = useState(0);
+
 
     const scrollRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -264,6 +265,16 @@ export default function Chat() {
 
     const handleUpdateProfile = async () => {
         if (!newUsername.trim() && !newAvatar) return;
+
+        // specific validation using the shared schema for username
+        if (newUsername.trim()) {
+            const result = signupSchema.shape.username.safeParse(newUsername.trim());
+            if (!result.success) {
+                toast.error(result.error.issues[0].message);
+                return;
+            }
+        }
+
         setIsUpdatingProfile(true);
 
         try {

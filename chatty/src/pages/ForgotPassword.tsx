@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { forgotPasswordSchema, type ForgotPasswordValues } from "@/lib/validations";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,19 +12,26 @@ import { toast } from 'sonner';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export default function ForgotPassword() {
-    const [email, setEmail] = useState('');
+    // Removed useState for email
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const {
+        register,
+        handleSubmit,
+        formState: { errors },
+    } = useForm<ForgotPasswordValues>({
+        resolver: zodResolver(forgotPasswordSchema),
+    });
+
+    const onSubmit = async (data: ForgotPasswordValues) => {
         setIsLoading(true);
 
         try {
             const res = await fetch(`${API_URL}/auth/forgot-password`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({ email: data.email }),
             });
 
             if (!res.ok) {
@@ -85,18 +95,22 @@ export default function ForgotPassword() {
                             </Link>
                         </div>
                     ) : (
-                        <form onSubmit={handleSubmit} className="space-y-4">
+                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                             <div className="space-y-2">
-                                <div className="relative">
-                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
-                                    <Input
-                                        type="email"
-                                        placeholder="Email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        className="pl-10 bg-[#f0f2f5] dark:bg-[#2a3942] border-[#e9edef] dark:border-[#2a3942] text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781] focus:border-[#00a884]"
-                                        required
-                                    />
+                                <div className="space-y-1">
+                                    <div className="relative">
+                                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
+                                        <Input
+                                            type="email"
+                                            placeholder="Email"
+                                            {...register("email")}
+                                            className="pl-10 bg-[#f0f2f5] dark:bg-[#2a3942] border-[#e9edef] dark:border-[#2a3942] text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781] focus:border-[#00a884]"
+                                            aria-invalid={!!errors.email}
+                                        />
+                                    </div>
+                                    {errors.email && (
+                                        <p className="text-red-500 text-xs pl-4">{errors.email.message}</p>
+                                    )}
                                 </div>
                             </div>
 

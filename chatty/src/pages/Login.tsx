@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { loginSchema, type LoginValues } from "@/lib/validations";
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,18 +11,24 @@ import { MessageCircle, Mail, Lock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function Login() {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
+    // Removed useState for email/password
     const [isLoading, setIsLoading] = useState(false);
     const { login } = useAuth();
     const navigate = useNavigate();
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const {
+        register,
+        handleSubmit,
+        formState: { errors },
+    } = useForm<LoginValues>({
+        resolver: zodResolver(loginSchema),
+    });
+
+    const onSubmit = async (data: LoginValues) => {
         setIsLoading(true);
 
         try {
-            await login(email, password);
+            await login(data.email, data.password);
             toast.success('Welcome back!');
             navigate('/chat');
         } catch (error) {
@@ -45,30 +54,38 @@ export default function Login() {
                 </CardHeader>
 
                 <CardContent>
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                         <div className="space-y-3">
-                            <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
-                                <Input
-                                    type="email"
-                                    placeholder="Email"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
-                                    required
-                                />
+                            <div className="space-y-1">
+                                <div className="relative">
+                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
+                                    <Input
+                                        type="email"
+                                        placeholder="Email"
+                                        {...register("email")}
+                                        className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
+                                        aria-invalid={!!errors.email}
+                                    />
+                                </div>
+                                {errors.email && (
+                                    <p className="text-red-500 text-xs pl-4">{errors.email.message}</p>
+                                )}
                             </div>
 
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
-                                <Input
-                                    type="password"
-                                    placeholder="Password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
-                                    required
-                                />
+                            <div className="space-y-1">
+                                <div className="relative">
+                                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#667781]" />
+                                    <Input
+                                        type="password"
+                                        placeholder="Password"
+                                        {...register("password")}
+                                        className="pl-10 h-11 bg-[#f0f2f5] dark:bg-[#2a3942] border-0 text-[#111b21] dark:text-[#e9edef] placeholder:text-[#667781]"
+                                        aria-invalid={!!errors.password}
+                                    />
+                                </div>
+                                {errors.password && (
+                                    <p className="text-red-500 text-xs pl-4">{errors.password.message}</p>
+                                )}
                             </div>
                         </div>
 
